@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>逃离早八：狂暴版</title>
+    <!-- 背景音乐 -->
+
+    <style>
+        body { margin: 0;
+            padding: 0;
+            background: #222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: white;
+            font-family: 'Microsoft YaHei', sans-serif;
+            overflow: hidden; }
+        #gameContainer {
+            position: relative;
+            width: 95vw;              /* 从100vw稍微减小 */
+            max-width: 100%;          /* 改为100%，允许更大 */
+            min-width: 300px;         /* 添加最小宽度 */
+            height: 85vh;             /* 从calc(100vh - 40px)改为85vh */
+            max-height: 100%;         /* 改为100%，允许更大 */
+            min-height: 400px;        /* 添加最小高度 */
+            background: #f0f0f0;
+            border: 4px solid #fff;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            margin: 20px auto;        /* 保持居中 */
+        }
+        /* 主角样式 */
+        /* 响应式主角大小 */
+        #player {
+            position: absolute;
+            width: 8vw;               /* 使用相对单位 */
+            height: 8vw;              /* 使用相对单位 */
+            min-width: 30px;          /* 确保在小屏上也有足够的大小 */
+            min-height: 30px;
+            max-width: 50px;          /* 限制在大屏上不会过大 */
+            max-height: 50px;
+            left: 15%;
+            top: 45%;
+            border-radius: 10px;
+            z-index: 10;
+            box-sizing: border-box;
+            border: 2px solid #e6b800;
+            transition: transform 0.1s;
+            object-fit: cover;
+        }
+
+        /* 狂暴模式样式 */
+        .super-mode {
+            border-color: rgba(255, 0, 0, 0.92) !important;
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.9);
+            transform: scale(1.2);
+            animation: flash 0.2s infinite;
+        }
+
+        @keyframes flash {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        /* 管道响应式尺寸 */
+        .pipe {
+            position: absolute;
+            width: 15vw;
+            max-width: 60px;
+            background: rgba(33, 150, 243, 0.84);
+            border: 2px solid rgba(25, 118, 210, 0.85);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: min(2.5vw, 12px); /* 选择较小值 */
+            /* 或者使用媒体查询来限制最大字体大小 *//* 减小最大字体 */
+            text-align: center;
+            font-weight: bold;
+            border-radius: 10px;
+            box-sizing: border-box;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        /* 增益道具响应式尺寸 */
+        .buff {
+            position: absolute;
+            width: 12.5vw;
+            max-width: 50px;
+            height: 12.5vw;
+            max-height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: min(5vw, 12px); /* 选择较小值 */
+            /* 或者使用媒体查询来限制最大字体大小 */
+            color: white;
+            font-weight: bold;
+            z-index: 5;
+            border-radius: 10px;
+            box-sizing: border-box;
+            border: 2px solid white;
+            animation: float 2s infinite ease-in-out;
+            text-shadow: 1px 1px 2px black;
+        }
+
+        .buff-teacher { background: rgba(76, 175, 80, 0.91); border-color: #2E7D32; }
+        .buff-friend { background: rgba(156, 39, 176, 0.89); border-color: #7B1FA2; }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* 障碍物响应式尺寸 */
+        .obstacle {
+            position: absolute;
+            width: 12.5vw;
+            max-width: 50px;
+            height: 12.5vw;
+            max-height: 50px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: min(5vw, 12px); /* 选择较小值 */
+
+            color: white;
+            font-weight: bold;
+            z-index: 5;
+            border-radius: 10px;
+            text-shadow: 1px 1px 2px black;
+        }
+        .obs-book { background: rgba(255, 152, 0, 0.86); border: 2px solid rgba(245, 124, 0, 0.93); }
+        .obs-glasses { background: #607D8B; border: 2px solid #455A64; border-radius: 50%; }
+
+        /* UI 样式 */
+        #ui-layer {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 20;
+            color: #333;
+            font-weight: bold;
+            text-shadow: 0 0 2px white;
+        }
+        .score-row {
+            margin-bottom: 5px;
+            font-size: min(15vw, 20px); /* 选择较小值 */
+
+        }
+        .sub-score {
+            font-size: min(10vw, 15px); /* 选择较小值 */
+
+            color: #555;
+        }
+        #super-mode-timer {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 20;
+            color: #333;
+            font-weight: bold;
+            text-shadow: 0 0 2px white;
+            background-color: rgba(255, 255, 0, 0.7);
+            padding: 5px 10px;
+            border-radius: 5px;
+            display: none; /* 默认隐藏，只有在狂暴模式时才显示 */
+        }
+
+        #toast {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 0, 0, 0.7);
+            color: #fff;
+            padding: 3.75vw;
+            max-padding: 15px 25px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: min(25vw, 25px); /* 选择较小值 */
+            /* 减小最大字体 */
+            opacity: 0;
+            pointer-events: none;
+            z-index: 100;
+            transition: opacity 0.2s;
+            text-align: center;
+            border: 2px solid white;
+            box-shadow: 0 0 10px rgba(255, 0, 0, 0.76);
+        }
+
+        /* 界面遮罩 */
+        #startScreen, #gameOverScreen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 30; text-align: center;
+        }
+
+        .challenge-text {
+            color: rgba(255, 204, 0, 0.87);
+            font-size: 3vw;  /* 减小字体 */
+            max-font-size: 14px;  /* 减小最大字体 */
+            margin-bottom: 20px;
+            padding: 10px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            border: 1px dashed rgba(255, 204, 0, 0.83);
+        }
+
+        button {
+            padding: 2vw;  /* 减小padding */
+            max-padding: 10px 20px;  /* 减小最大padding */
+            font-size: 3vw;  /* 减小字体 */
+            max-font-size: 14px;  /* 减小最大字体 */
+            cursor: pointer;
+            background: #ff4081;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            margin-top: 2vw;  /* 减小margin */
+            max-margin-top: 8px;  /* 减小最大margin */
+            width: 80%;
+            transition: 0.2s;
+        }
+        button:hover {
+            background: #f50057;
+            transform: scale(1.02);
+        }
+        .btn-secondary { background: #2196F3; }
+        .btn-secondary:hover { background: #1976D2; }
+        .btn-home { background: #607D8B; }
+        .btn-home:hover { background: #455A64; }
+
+        /* 结算界面特殊图片样式 */
+        .achievement-image {
+            width: 80px;  /* 减小图片尺寸 */
+            height: 80px;  /* 减小图片尺寸 */
+            margin: 10px auto;
+        }
+
+        .achievement-text {
+            font-size: 35px;  /* 减小字体 */
+            margin: 10px 0;
+            color: rgba(255, 204, 0, 0.88);
+        }
+
+        /* 优化后的结算界面样式 */
+        /* 修改现有的result-screen样式 */
+        .result-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start; /* 修改为从顶部开始 */
+            align-items: center;
+            z-index: 30;
+            text-align: center;
+            padding: 15px;  /* 减小padding */
+            box-sizing: border-box;
+            overflow-y: auto; /* 添加垂直滚动 */
+            -webkit-overflow-scrolling: touch; /* iOS平滑滚动 */
+        }
+
+        /* 为内容添加容器以便更好地控制滚动 */
+        .result-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100%;
+            width: 100%;
+            padding: 15px 0;  /* 减小padding */
+            box-sizing: border-box;
+        }
+
+        /* 修改stats-box样式使其更适合移动设备 */
+        .stats-box {
+            background: rgba(255,255,255,0.1);
+            padding: 12px;  /* 减小padding */
+            border-radius: 10px;
+            margin: 12px 0;  /* 减小margin */
+            text-align: left;
+            font-size: 12px;  /* 减小字体 */
+            line-height: 1.6;  /* 减小行高 */
+            width: 100%;
+            max-width: 280px;  /* 减小最大宽度 */
+            box-sizing: border-box;
+            word-wrap: break-word;
+        }
+
+        /* 修改按钮样式使其更适合触摸操作 */
+        .result-screen button {
+            padding: 10px 20px;  /* 减小padding */
+            font-size: 14px;  /* 减小字体 */
+            cursor: pointer;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            margin: 6px 0;  /* 减小margin */
+            width: 80%;
+            max-width: 240px;  /* 减小最大宽度 */
+            transition: 0.2s;
+            box-sizing: border-box;
+        }
+
+        /* 在这里添加移动设备适配的CSS */
+        /* 移动端优化 */
+        @media screen and (max-width: 768px) {
+            #gameContainer {
+                width: 98vw;
+                height: 88vh;
+                max-width: none;      /* 移除固定最大宽度限制 */
+                max-height: none;     /* 移除固定最大高度限制 */
+                min-width: 280px;
+                min-height: 350px;
+                margin: 10px auto;
+            }
+
+            #player {
+                width: 10vw;
+                height: 10vw;
+                min-width: 35px;
+                min-height: 35px;
+                max-width: 45px;
+                max-height: 45px;
+            }
+
+            /* 调整UI元素大小 */
+            .score-row {
+                font-size: 14px;
+            }
+
+            .sub-score {
+                font-size: 12px;
+            }
+        }
+
+        /* 更小的移动设备 */
+        @media screen and (max-width: 480px) {
+            #gameContainer {
+                width: 99vw;
+                height: 85vh;
+                min-width: 250px;
+                min-height: 300px;
+            }
+
+            #player {
+                width: 12vw;
+                height: 12vw;
+                min-width: 30px;
+                min-height: 30px;
+                max-width: 40px;
+                max-height: 40px;
+            }
+        }
+        /* 添加媒体查询以适配不同屏幕尺寸 */
+        /* 响应式媒体查询 */
+        @media screen and (max-width: 480px) {
+            #gameContainer {
+                width: 95vw;
+                height: 85vh;
+                max-height: none;
+            }
+
+            .score-row {
+                font-size: 12px;
+            }
+
+            .sub-score {
+                font-size: 10px;
+            }
+
+            .pipe {
+                font-size: 10px;
+            }
+
+            .buff, .obstacle {
+                font-size: 8px;
+            }
+
+            #toast {
+                font-size: 14px;
+                padding: 10px 15px;
+            }
+
+            /* 在小屏幕上进一步减小字体 */
+            h1 {
+                font-size: 24px;
+            }
+
+            h2 {
+                font-size: 18px;
+            }
+
+            #finalScoreDisplay {
+                font-size: 40px;
+            }
+        }
+
+        @media screen and (max-width: 360px) {
+            #gameContainer {
+                width: 90vw;
+                height: 80vh;
+            }
+
+            .score-row {
+                font-size: 10px;
+            }
+
+            button {
+                font-size: 12px;
+                padding: 8px 16px;
+            }
+
+            .achievement-image {
+                width: 70px;
+                height: 70px;
+            }
+
+            .achievement-text {
+                font-size: 28px;
+            }
+        }
+
+        .stats-box {
+            background: rgba(255,255,255,0.1);
+            padding: 12px;  /* 减小padding */
+            border-radius: 10px;
+            margin-bottom: 15px;  /* 减小margin */
+            text-align: left;
+            font-size: 12px;  /* 减小字体 */
+            line-height: 1.6;  /* 减小行高 */
+            width: 80%;
+            max-width: 280px;  /* 减小最大宽度 */
+        }
+
+        .stats-box div {
+            display: flex;
+            justify-content: space-between;
+            margin: 2px 0;  /* 减小margin */
+            font-size: 12px;  /* 减小字体 */
+        }
+
+        .stats-box div:nth-child(4),
+        .stats-box div:nth-child(5) {
+            color: #ff6b6b;
+        }
+
+        /* 成就图片容器 */
+        .achievement-container {
+            margin: 12px 0;  /* 减小margin */
+            text-align: center;
+        }
+
+        .achievement-image-wrapper {
+            width: 80px;  /* 减小容器尺寸 */
+            height: 80px;  /* 减小容器尺寸 */
+            margin: 0 auto 8px;  /* 减小margin */
+            position: relative;
+        }
+
+        .achievement-image {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            border-radius: 10px;
+            border: 2px solid rgba(255, 204, 0, 0.88);
+            box-shadow: 0 0 10px #ffcc00;
+        }
+
+        .achievement-text {
+            font-size: 35px;  /* 减小字体 */
+            margin: 10px 0;
+            color: rgba(255, 204, 0, 0.81);
+            text-shadow: 0 0 5px rgba(255, 204, 0, 0.5);
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="gameContainer">
+    <div id="ui-layer">
+        <div class="score-row">生存时长: <span id="timeDisplay">0</span>s</div>
+        <div class="score-row sub-score">总学分: <span id="scoreDisplay">0</span>s</div>
+    </div>
+    <!-- 在 gameContainer div 后面添加这一行 -->
+    <audio id="bgAudio" loop preload="auto" style="display: none;">
+        <source src="audio/m.mp3" type="audio/mpeg">
+        您的浏览器不支持音频元素。
+    </audio>
+
+
+    <!-- 狂暴模式剩余时间显示 -->
+    <div id="super-mode-timer">狂暴: <span id="superModeTimeLeft">0</span>s</div>
+
+    <div id="toast"></div>
+
+    <img id="player" src="image/xxt.png" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'40\' height=\'40\'><rect width=\'40\' height=\'40\' fill=\'%23ffcc00\' rx=\'10\'/><text x=\'20\' y=\'25\' text-anchor=\'middle\' font-size=\'24\' fill=\'%23000\'>🎒</text></svg>';" />
+
+    <!-- 开始界面 -->
+    <div id="startScreen">
+        <h1 style="color:rgba(255,204,0,0.87); font-size: 24px; margin: 0 0 8px 0;">逃离早八</h1>  <!-- 减小标题字体 -->
+
+        <!-- 这里显示分享来的挑战信息 -->
+        <div id="challengeBox" class="challenge-text" style="display:none;">
+            好友向你发起挑战！<br>
+            目标：<span id="targetScore">0</span> 学分
+        </div>
+
+        <p style="max-width: 80%; line-height: 1.4; font-size: 12px; color: #ddd;">  <!-- 减小字体 -->
+            本游戏玩法类似flappybird<br>
+            总学分=游戏时长+增益加分
+            <b>经过蓝色柱子会加上柱子上的分数</b>：签到 (+30~60s)<br>
+            <b>绿/紫道具为“老师请假”“同学帮忙”等增益道具，吃到会开启狂暴模式</b>：<span style="color:rgba(255,0,0,0.82)">狂暴模式下 (6秒无敌)</span><br>
+            可以撞碎学生会/督导并且获得额外加分 (+200s)
+            注意不要触顶或触底
+        </p>
+        <button onclick="startGame()">开始早八</button>
+    </div>
+
+    <!-- 结算界面 -->
+    <div id="resultScreen" class="result-screen" style="display: none;">
+        <h2 style="font-size: 20px;">最终获得学分</h2>  <!-- 减小标题字体 -->
+        <h1 id="finalScoreDisplay" style="color: #FFD700; font-size: 40px; margin: 8px 0;">0s</h1>  <!-- 减小标题字体 -->
+
+        <!-- 成就图片区域 -->
+        <div class="achievement-container">
+            <div class="achievement-image-wrapper">
+                <img id="achievementImage" src="image/wddd.png" alt="成就图片" class="achievement-image" onerror="showAchievementText()">
+            </div>
+            <div id="achievementText" class="achievement-text" style="display: none;"></div>
+        </div>
+
+        <!-- 详细数据统计 -->
+        <div class="stats-box" style="background: rgba(255,255,255,0.1); padding: 12px; border-radius: 10px; margin-bottom: 15px; text-align: left; font-size: 12px; line-height: 1.6;">  <!-- 减小字体 -->
+            <div style="display: flex; justify-content: space-between; font-size: 12px;"><span>签到成功:</span><span id="statCheckIn">0</span>次</div>
+            <div style="display: flex; justify-content: space-between; font-size: 12px;"><span>老师请假:</span><span id="statSickLeave">0</span>次</div>
+            <div style="display: flex; justify-content: space-between; font-size: 12px;"><span>同学帮忙:</span><span id="statHelp">0</span>次</div>
+            <div style="display: flex; justify-content: space-between; color: rgba(255,107,107,0.82); font-size: 12px;"><span>粉碎督导查课:</span><span id="statCrushInspect">0</span>次</div>
+            <div style="display: flex; justify-content: space-between; color: rgba(255,107,107,0.85); font-size: 12px;"><span>粉碎学生会点名:</span><span id="statCrushUnion">0</span>次</div>
+        </div>
+
+        <!-- 动态生成的评语 -->
+        <p id="commentText" style="font-style: italic; color: #aaa; margin-bottom: 15px; min-height: 40px; font-size: 12px;"></p>  <!-- 减小字体 -->
+
+        <button onclick="restartGame()" style="background: rgba(255,71,126,0.78); color: white; border: none; padding: 10px 0; width: 100%; border-radius: 20px; font-size: 14px; margin-bottom: 8px; cursor: pointer;">再试一次</button>  <!-- 减小字体和padding -->
+        <button onclick="shareAchievement()" style="background: rgba(30,144,255,0.82); color: white; border: none; padding: 10px 0; width: 100%; border-radius: 20px; font-size: 14px; cursor: pointer;">分享成就</button>  <!-- 减小字体和padding -->
+        <button onclick="goHome()" style="background: transparent; color: #888; border: none; margin-top: 8px; cursor: pointer; text-decoration: underline; font-size: 12px;">返回主页</button>  <!-- 减小字体 -->
+    </div>
+</div>
+
+<script>
+    const player = document.getElementById('player');
+    const gameContainer = document.getElementById('gameContainer');
+    const timeDisplay = document.getElementById('timeDisplay');
+    const scoreDisplay = document.getElementById('scoreDisplay');
+    const toast = document.getElementById('toast');
+    const startScreen = document.getElementById('startScreen');
+    const resultScreen = document.getElementById('resultScreen');
+    const challengeBox = document.getElementById('challengeBox');
+    const targetScore = document.getElementById('targetScore');
+    const superModeTimerDisplay = document.getElementById('super-mode-timer');
+    const superModeTimeLeftDisplay = document.getElementById('superModeTimeLeft');
+    const achievementImage = document.getElementById('achievementImage');
+    const achievementText = document.getElementById('achievementText');
+    const achievementContainer = document.querySelector('.achievement-container');
+
+    // 添加全局变量用于响应式调整
+    let responsiveScale = 1;
+    let baseWidth = 400;
+    let baseHeight = 600;
+
+    let isGameRunning = false;
+    let gameLoop, pipeInterval, itemInterval;
+    let position = 250;
+    let velocity = 0;
+    const gravity = 0.5;
+    const jumpStrength = -8;
+
+    let isSuperMode = false;
+    let superModeTimer = null;
+    let superModeRemainingTime = 0; // 用于叠加时计算剩余时间
+    let superModeCountdownInterval = null; // 用于显示剩余时间
+
+    let survivalTime = 0;
+    let totalScore = 0;
+    let timeTimer;
+
+    // 全局变量：用于统计本局数据
+    let stats = {
+        checkIn: 0,       // 签到次数
+        sickLeave: 0,     // 老师请假次数
+        help: 0,          // 同学帮忙次数
+        crushInspect: 0,  // 粉碎督导次数
+        crushUnion: 0     // 粉碎学生会次数
+    };
+
+    const PLAYER_SIZE = 40;
+    const GAP_SIZE = 160;
+    const CORNER_RADIUS = 10;
+
+    const ITEMS = [
+        { type: 'buff', text: '老师\n请假', class: 'buff-teacher', bonus: 200, icon: '📢', key: 'teacher' },
+        { type: 'buff', text: '同学\n帮忙', class: 'buff-friend', bonus: 200, icon: '🤝', key: 'friend' },
+        { type: 'obstacle', text: '学生会\n点名', class: 'obs-book', icon: '📖', key: 'book' },
+        { type: 'obstacle', text: '督导\n查课', class: 'obs-glasses', icon: '👓', key: 'glasses' }
+    ];
+
+    // --- 分享与链接逻辑 ---
+
+    // 添加窗口大小变化监听器
+    window.addEventListener('resize', updateResponsiveValues);
+    // 初始化响应式值
+    function initResponsiveValues() {
+        const container = document.getElementById('gameContainer');
+        const actualWidth = container.clientWidth;
+        const actualHeight = container.clientHeight;
+
+        // 计算缩放比例
+        responsiveScale = Math.min(actualWidth / baseWidth, actualHeight / baseHeight);
+
+        // 更新游戏元素大小
+        updateGameElementsSize();
+    }
+
+    function updateResponsiveValues() {
+        initResponsiveValues();
+    }
+
+    function updateGameElementsSize() {
+        // 更新玩家大小
+        const player = document.getElementById('player');
+        player.style.width = `${40 * responsiveScale}px`;
+        player.style.height = `${40 * responsiveScale}px`;
+    }
+
+
+
+
+    // 1. 页面加载时检查链接参数
+    window.onload = function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const score = urlParams.get('score');
+        if (score) {
+            const checkIn = urlParams.get('checkIn') || '0';
+            const sickLeave = urlParams.get('sickLeave') || '0';
+            const help = urlParams.get('help') || '0';
+            const crushInspect = urlParams.get('crushInspect') || '0';
+            const crushUnion = urlParams.get('crushUnion') || '0';
+
+            // 如果有人通过分享链接进来，可以在开始界面显示详细挑战信息
+            const challengeInfo = `好友向你发起了挑战！\n\n🏆 他的成绩：${score}\n📊 签到成功：${checkIn}次\n👥 老师请假：${sickLeave}次\n🤝 同学帮忙：${help}次\n💥 粉碎督导：${crushInspect}次\n🔥 粉碎学生会：${crushUnion}次\n\n你能超越他吗？`;
+
+            alert(challengeInfo);
+
+            // 清除参数，避免刷新时再次弹出
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+
+        // 初始化响应式值
+        initResponsiveValues();
+    };
+
+    // 2. 分享功能
+    function shareAchievement() {
+        const finalScore = document.getElementById('finalScoreDisplay').innerText;
+        const checkInCount = document.getElementById('statCheckIn').innerText;
+        const sickLeaveCount = document.getElementById('statSickLeave').innerText;
+        const helpCount = document.getElementById('statHelp').innerText;
+        const crushInspectCount = document.getElementById('statCrushInspect').innerText;
+        const crushUnionCount = document.getElementById('statCrushUnion').innerText;
+        const comment = document.getElementById('commentText').innerText;
+
+        // 获取当前页面的基础URL (去掉可能存在的旧参数)
+        const baseUrl = window.location.origin + window.location.pathname;
+
+        // 构建分享文案，包含详细成就信息
+        const text = `我在逃离早八中达成以下成就：\n\n🏆 最终学分：${finalScore}\n📊 签到成功：${checkInCount}次\n👥 老师请假：${sickLeaveCount}次\n🤝 同学帮忙：${helpCount}次\n💥 粉碎督导：${crushInspectCount}次\n🔥 粉碎学生会：${crushUnionCount}次\n\n💬 评价：${comment}\n\n你也来挑战这个记录吧！`;
+
+        // 构建分享链接 (将分数和其他数据作为参数附加在URL后面)
+        const shareUrl = `${baseUrl}?score=${encodeURIComponent(finalScore)}&checkIn=${encodeURIComponent(checkInCount)}&sickLeave=${encodeURIComponent(sickLeaveCount)}&help=${encodeURIComponent(helpCount)}&crushInspect=${encodeURIComponent(crushInspectCount)}&crushUnion=${encodeURIComponent(crushUnionCount)}`;
+
+        // 尝试使用 Web Share API (手机端有效)
+        if (navigator.share) {
+            navigator.share({
+                title: '逃离早八 - 我的成就',
+                text: text,
+                url: shareUrl
+            }).catch(console.error);
+        } else {
+            // 如果不支持分享API，复制链接并提示
+            navigator.clipboard.writeText(shareUrl).then(() => {
+                alert(`我的成就已复制！发送给好友，让他们看看你的战绩！\n\n${text}\n\n分享链接：${shareUrl}`);
+            });
+        }
+    }
+    function goHome() {
+        // 清除链接中的参数，刷新页面回到初始状态
+        window.history.pushState({}, document.title, window.location.pathname);
+        location.reload();
+    }
+
+    // --- 游戏核心逻辑 ---
+
+    function startGame() {
+        startScreen.style.display = 'none';
+        isGameRunning = true;
+        isSuperMode = false;
+        updatePlayerVisual();
+        superModeTimerDisplay.style.display = 'none'; // 隐藏狂暴时间显示
+
+        // 根据实际容器高度设置初始位置
+        const containerHeight = gameContainer.clientHeight;
+        position = containerHeight / 2 - PLAYER_SIZE * responsiveScale / 2; // 中心位置
+        velocity = 0;
+        survivalTime = 0;
+        totalScore = 0;
+        // 重置统计
+        resetStats();
+        updateStatsDisplay();
+        updateUI();
+
+        gameLoop = setInterval(updatePhysics, 20);
+        pipeInterval = setInterval(createPipePair, 2200);
+        itemInterval = setInterval(createItem, 2500);
+
+        // 学分只通过生存时长、柱子和增益道具来增加
+        timeTimer = setInterval(() => {
+            if(isGameRunning) {
+                survivalTime++;
+                updateUI();
+            }
+        }, 1000);
+    }
+
+    function activateSuperMode() {
+        // 计算新的无敌时间：如果正在无敌，则在当前剩余时间基础上增加6秒
+        if (isSuperMode) {
+            // 如果当前正在无敌，取消之前的定时器
+            if (superModeTimer) clearTimeout(superModeTimer);
+
+            // 计算新的无敌时间（当前剩余时间+6秒）
+            superModeRemainingTime += 6000;
+            showToast("狂暴模式!\n时间叠加!");
+        } else {
+            // 如果当前不在无敌，设置为6秒
+            isSuperMode = true;
+            updatePlayerVisual();
+            superModeTimerDisplay.style.display = 'block'; // 显示狂暴时间显示
+            superModeRemainingTime = 6000; // 6秒
+            showToast("狂暴模式!\n6秒无敌!");
+
+            // 启动剩余时间显示的计时器
+            if (superModeCountdownInterval) clearInterval(superModeCountdownInterval);
+            superModeCountdownInterval = setInterval(() => {
+                if (isSuperMode && isGameRunning) {
+                    const remainingSeconds = Math.ceil(superModeRemainingTime / 1000);
+                    superModeTimeLeftDisplay.textContent = remainingSeconds;
+                } else {
+                    superModeTimerDisplay.style.display = 'none'; // 隐藏狂暴时间显示
+                    if (superModeCountdownInterval) clearInterval(superModeCountdownInterval);
+                }
+            }, 100);
+        }
+
+        // 设置新的定时器
+        superModeTimer = setTimeout(() => {
+            isSuperMode = false;
+            updatePlayerVisual();
+            superModeRemainingTime = 0;
+            superModeTimerDisplay.style.display = 'none'; // 隐藏狂暴时间显示
+            if (superModeCountdownInterval) clearInterval(superModeCountdownInterval);
+        }, superModeRemainingTime);
+    }
+
+    function updatePlayerVisual() {
+        if (isSuperMode) {
+            player.classList.add('super-mode');
+            // 狂暴模式下使用不同颜色的边框
+            player.style.borderColor = '#ff0000';
+            player.style.boxShadow = '0 0 15px #ff0000';
+        } else {
+            player.classList.remove('super-mode');
+            player.style.borderColor = 'rgba(230,184,0,0.86)';
+            player.style.boxShadow = 'none';
+        }
+    }
+
+    // 修改物理更新函数以适应新尺寸
+    function updatePhysics() {
+        const containerHeight = gameContainer.clientHeight;
+        const currentGravity = isSuperMode ? 0.6 : 0.5;
+        velocity += currentGravity;
+        position += velocity;
+        player.style.top = position + 'px';
+
+        // 更新剩余时间
+        if (isSuperMode && isGameRunning) {
+            superModeRemainingTime = Math.max(0, superModeRemainingTime - 20); // 每帧减少20ms
+        }
+
+        // 优化：上下碰撞都进行结算 - 使用实际容器高度
+        if (position + PLAYER_SIZE * responsiveScale >= containerHeight) { // 下边界碰撞
+            gameOver("撞墙了", "掉出屏幕底部了！");
+        } else if (position < 0) { // 上边界碰撞
+            gameOver("撞墙了", "飞出屏幕顶部了！");
+        }
+    }
+
+    function createPipePair() {
+        if (!isGameRunning) return;
+        const containerHeight = gameContainer.clientHeight;
+        const randomTime = Math.floor(Math.random() * 31) + 30; // 30-60秒
+        const minHeight = 50 * responsiveScale;
+        const maxHeight = containerHeight - GAP_SIZE * responsiveScale - minHeight;
+        const topHeight = Math.floor(Math.random() * (maxHeight - minHeight + 1)) + minHeight;
+        const bottomHeight = containerHeight - topHeight - GAP_SIZE * responsiveScale;
+
+        const topPipe = createPipeElement(topHeight, '0', randomTime);
+        const bottomPipe = createPipeElement(bottomHeight, 'auto', randomTime, '0');
+
+        gameContainer.appendChild(topPipe);
+        gameContainer.appendChild(bottomPipe);
+        moveElement(topPipe, bottomPipe, randomTime);
+    }
+
+    function createPipeElement(height, top, timeBonus, bottom) {
+        const pipe = document.createElement('div');
+        pipe.classList.add('pipe');
+        pipe.style.height = height + 'px';
+        pipe.style.top = top;
+        pipe.style.bottom = bottom;
+        pipe.style.right = '-60px';
+        pipe.innerHTML = `签到码<br>(+${timeBonus}s)`;
+        pipe.dataset.passed = "false";
+        pipe.dataset.timeBonus = timeBonus;
+        pipe.dataset.type = 'checkin'; // 标记为签到类型
+        return pipe;
+    }
+
+    function createItem() {
+        if (!isGameRunning) return;
+        const itemConfig = ITEMS[Math.floor(Math.random() * ITEMS.length)];
+
+        const item = document.createElement('div');
+        item.classList.add(itemConfig.type === 'buff' ? 'buff' : 'obstacle', itemConfig.class);
+
+        const randomY = Math.floor(Math.random() * 400) + 100;
+        item.style.top = randomY + 'px';
+        item.style.right = '-50px';
+
+        item.innerHTML = `${itemConfig.icon}<br>${itemConfig.text}`;
+        item.dataset.bonus = itemConfig.bonus || 0;
+        item.dataset.isBuff = itemConfig.type === 'buff';
+        item.dataset.key = itemConfig.key; // 添加标识符
+
+        gameContainer.appendChild(item);
+        moveElement(item, null, 0);
+    }
+
+    function moveElement(el1, el2, timeBonus) {
+        let pos = 400;
+        const speed = 3;
+
+        const move = setInterval(() => {
+            if (!isGameRunning) {
+                clearInterval(move);
+                return;
+            }
+
+            pos -= speed;
+            el1.style.right = (400 - pos) + 'px';
+            if (el2) el2.style.right = (400 - pos) + 'px';
+
+            const pRect = { x: 50, y: position, w: PLAYER_SIZE, h: PLAYER_SIZE };
+
+            // 独立处理柱子碰撞 - 无敌模式下可以穿越柱子
+            if (el2) {
+                if (checkCollision(pRect, getRect(el1)) && !isSuperMode) {
+                    gameOver("签到失败", "撞到上柱子了！");
+                    clearInterval(move);
+                } else if (checkCollision(pRect, getRect(el2)) && !isSuperMode) {
+                    gameOver("签到失败", "撞到下柱子了！");
+                    clearInterval(move);
+                }
+
+                // 无论是否无敌，经过柱子时都增加分数到总学分
+                if (pos < 50 && el1.dataset.passed === "false") {
+                    passedPipesScore += timeBonus;
+                    stats.checkIn++; // 增加签到次数
+                    updateStatsDisplay();
+                    el1.dataset.passed = "true";
+                    updateUI();
+
+                    // 只在非无敌模式下显示得分提示，避免与无敌提示冲突
+                    if (!isSuperMode) {
+                        showToast(`+${timeBonus}s`);
+                    }
+                }
+            }
+
+            // 处理道具碰撞 - 只有障碍物才会导致游戏结束
+            if (!el2 && checkCollision(pRect, getRect(el1))) {
+                if (el1.dataset.isBuff === "true") {
+                    // 碰到增益道具（老师请假、同学帮忙）：激活狂暴模式但不结束游戏
+                    const bonus = parseInt(el1.dataset.bonus);
+                    buffScore += bonus; // 吃到增益模块的得分
+
+                    // 增加对应的统计
+                    if (el1.dataset.key === 'teacher') {
+                        stats.sickLeave++;
+                    } else if (el1.dataset.key === 'friend') {
+                        stats.help++;
+                    }
+                    updateStatsDisplay();
+
+                    activateSuperMode();
+                    el1.remove();
+                } else {
+                    // 碰到障碍物（学生会、督导）
+                    if (isSuperMode) {
+                        buffScore += parseInt(el1.dataset.bonus);
+
+                        // 增加粉碎统计
+                        if (el1.dataset.key === 'book') {
+                            stats.crushUnion++;
+                        } else if (el1.dataset.key === 'glasses') {
+                            stats.crushInspect++;
+                        }
+                        updateStatsDisplay();
+
+                        showToast("粉碎!\n+200s");
+                        el1.remove();
+                    } else {
+                        gameOver("遭遇意外", "被学生会/督导 拦截了！");
+                        clearInterval(move);
+                    }
+                }
+            }
+
+            if (pos < -60) {
+                clearInterval(move);
+                el1.remove();
+                if (el2) el2.remove();
+            }
+        }, 20);
+    }
+
+    function getRect(el) {
+        return {
+            x: 400 - parseInt(el.style.right),
+            y: el.offsetTop,
+            w: el.offsetWidth,
+            h: el.offsetHeight
+        };
+    }
+
+    // 修改碰撞检测函数以考虑缩放
+    function checkCollision(r1, r2) {
+        const padding = CORNER_RADIUS * responsiveScale + 2;
+        return (
+            r1.x + padding < r2.x + r2.w - padding &&
+            r1.x + r1.w - padding > r2.x + padding &&
+            r1.y + padding < r2.y + r2.h - padding &&
+            r1.y + r1.h - padding > r2.y + padding
+        );
+    }
+
+    function showToast(msg) {
+        toast.innerHTML = msg.replace(/\n/g, '<br>');
+        toast.style.opacity = 1;
+        setTimeout(() => { toast.style.opacity = 0; }, 1500);
+    }
+
+    // 重写updateUI函数以更好地反映分数构成
+    function updateUI() {
+        // 更新生存时长
+        timeDisplay.innerText = survivalTime;
+
+        // 总学分 = 生存时长 + 累计经过柱子 + 吃到增益模块的得分
+        totalScore = survivalTime + passedPipesScore + buffScore;
+        scoreDisplay.innerText = totalScore;
+    }
+
+    // 更新统计显示
+    function updateStatsDisplay() {
+        statCheckIn.textContent = stats.checkIn;
+        statSickLeave.textContent = stats.sickLeave;
+        statHelp.textContent = stats.help;
+        statCrushInspect.textContent = stats.crushInspect;
+        statCrushUnion.textContent = stats.crushUnion;
+    }
+
+    // 辅助函数：计算经过柱子的总分
+    function getPassedPipesScore() {
+        let pipesScore = 0;
+        const pipes = document.querySelectorAll('.pipe[data-passed="true"]');
+        for (const pipe of pipes) {
+            pipesScore += parseInt(pipe.dataset.timeBonus) || 0;
+        }
+        return pipesScore;
+    }
+
+    // 辅助函数：计算吃到增益模块的总分
+    function getBuffScore() {
+        // 由于增益模块得分是在碰撞时直接加入totalScore的，
+        // 所以我们需要追踪这部分分数
+        // 实际上在我们的实现中，增益模块的分数已经计入totalScore
+        // 这里为了清晰表达公式逻辑，我们重新组织分数计算方式
+        return totalScore - survivalTime - getPassedPipesScore();
+    }
+
+    // 为了简化分数计算逻辑，我们直接维护三个部分的分数
+    let passedPipesScore = 0;  // 累计经过柱子得分
+    let buffScore = 0;         // 吃到增益模块的得分
+
+    function gameOver(title, reason) {
+        isGameRunning = false;
+        if (superModeTimer) clearTimeout(superModeTimer);
+        if (superModeCountdownInterval) clearInterval(superModeCountdownInterval);
+        clearInterval(gameLoop);
+        clearInterval(pipeInterval);
+        clearInterval(itemInterval);
+        clearInterval(timeTimer);
+
+        // 在游戏结束时，最终总学分 = 生存时长 + 累计经过柱子 + 吃到增益模块的得分
+        totalScore = survivalTime + passedPipesScore + buffScore;
+
+        // 显示结算界面
+        showResultScreen(totalScore);
+
+        // 隐藏其他界面
+        startScreen.style.display = 'none';
+        superModeTimerDisplay.style.display = 'none'; // 隐藏狂暴时间显示
+    }
+
+    // 游戏结束时调用此函数
+    function showResultScreen(finalScore) {
+        const resultScreen = document.getElementById('resultScreen');
+        const commentText = document.getElementById('commentText');
+
+        // 1. 更新UI显示数据
+        document.getElementById('finalScoreDisplay').innerText = finalScore + "s";
+        document.getElementById('statCheckIn').innerText = stats.checkIn;
+        document.getElementById('statSickLeave').innerText = stats.sickLeave;
+        document.getElementById('statHelp').innerText = stats.help;
+        document.getElementById('statCrushInspect').innerText = stats.crushInspect;
+        document.getElementById('statCrushUnion').innerText = stats.crushUnion;
+
+        // 2. 更新成就图片或文字
+        updateAchievementDisplay(finalScore);
+
+        // 3. 生成动态评语逻辑
+        let comments = [];
+
+        // --- 特殊行为判定 ---
+        if (stats.sickLeave > 10) {
+            comments.push("看来老师的身体不大好啊，铁打的营盘流水的老师...");
+        } else if (stats.sickLeave > 5) {
+            comments.push("你是懂‘天气预报’的，次次都能赶上请假。");
+        }
+
+        if (stats.crushInspect + stats.crushUnion > 10) {
+            comments.push("教导主任看到你都绕道走，太暴躁了！");
+        } else if (stats.crushInspect > 5) {
+            comments.push("督导查课？不存在的，全给你撞飞了。");
+        }
+
+        if (stats.help > 5) {
+            comments.push("大学四年没白混，人脉就是学分！");
+        }
+
+        if (stats.checkIn > 20 && stats.crushInspect === 0) {
+            comments.push("你是最乖的宝宝，老师的最爱。");
+        }
+
+        // --- 总分判定 ---
+        if (finalScore > 1000) {
+            comments.push("早八之神！全校通报表扬！");
+        } else if (finalScore < 100) {
+            comments.push("这节课还是挂了吧...");
+        }
+
+        // 如果没有任何特殊评语，给一个默认的
+        if (comments.length === 0) {
+            comments.push("表现中规中矩，下次试试更激进一点？");
+        }
+
+        // 3. 显示评语 (随机抽取一条或全部显示)
+        commentText.innerHTML = comments.join("<br>");
+
+        // 显示结算页
+        resultScreen.style.display = 'block';
+    }
+
+    // 根据分数更新成就显示
+    function updateAchievementDisplay(score) {
+        let imageUrl = '';
+        let showImage = true;
+        let textContent = '';
+
+        if (score <= 500) {
+            imageUrl = 'image/wddd.png';
+        } else if (score <= 1000) {
+            imageUrl = 'image/bgyl.png';
+        } else if (score <= 5000) {
+            imageUrl = 'image/bblb.png';
+        } else if (score <= 10000) {
+            imageUrl = 'image/bbby.png';
+        } else if (score <= 10001) {
+            imageUrl = 'image/gggg.png';
+        } else {
+            // 10001以上显示文字"夯爆了"
+            showImage = false;
+            textContent = '夯爆了';
+        }
+
+        // 隐藏所有元素
+        achievementImage.style.display = 'none';
+        achievementText.style.display = 'none';
+
+        if (showImage) {
+            // 显示图片
+            achievementImage.src = imageUrl;
+            achievementImage.style.display = 'block';
+            achievementImage.onerror = function() {
+                showAchievementText();
+            };
+        } else {
+            // 显示文字
+            achievementText.textContent = textContent;
+            achievementText.style.display = 'block';
+        }
+    }
+
+    // 当图片加载失败时显示文字
+    function showAchievementText() {
+        achievementImage.style.display = 'none';
+        achievementText.textContent = '成就';
+        achievementText.style.display = 'block';
+    }
+
+    // 重置统计数据的函数 (在游戏开始/重置时调用)
+    function resetStats() {
+        stats = {
+            checkIn: 0,
+            sickLeave: 0,
+            help: 0,
+            crushInspect: 0,
+            crushUnion: 0
+        };
+    }
+
+    function restartGame() {
+        // 清除所有游戏对象
+        document.querySelectorAll('.pipe, .buff, .obstacle').forEach(e => e.remove());
+
+        // 隐藏结算界面
+        resultScreen.style.display = 'none';
+
+        // 重置所有游戏状态变量
+        isGameRunning = false;
+        isSuperMode = false;
+        superModeRemainingTime = 0;
+        survivalTime = 0;
+        passedPipesScore = 0;
+        buffScore = 0;
+        totalScore = 0;
+
+        // 重置统计
+        resetStats();
+
+        // 更新UI显示
+        timeDisplay.innerText = '0';
+        scoreDisplay.innerText = '0';
+        updateStatsDisplay();
+
+        // 重置主角位置
+        position = 250;
+        velocity = 0;
+        player.style.top = position + 'px';
+        updatePlayerVisual();
+
+        // 重置超级模式显示
+        superModeTimerDisplay.style.display = 'none';
+
+        // 重新开始游戏
+        startGame();
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && isGameRunning) velocity = jumpStrength;
+    });
+    gameContainer.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (isGameRunning) velocity = jumpStrength;
+    }, {passive: false});
+    gameContainer.addEventListener('mousedown', () => {
+        if (isGameRunning) velocity = jumpStrength;
+    });
+
+</script>
+</body>
+</html>
