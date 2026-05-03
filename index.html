@@ -225,6 +225,8 @@
             max-margin-top: 8px;  /* 减小最大margin */
             width: 80%;
             transition: 0.2s;
+            cursor: pointer;  /* 添加这行 */
+    cursor: hand;    /* 添加这行 */
         }
         button:hover {
             background: #f50057;
@@ -615,7 +617,13 @@
     ];
 
     // --- 分享与链接逻辑 ---
-
+gameContainer.addEventListener('touchstart', (e) => {
+    // 检查点击目标是否是按钮，如果是按钮则不阻止默认行为
+    if (e.target.tagName !== 'BUTTON') {
+        e.preventDefault();
+        if (isGameRunning) velocity = jumpStrength;
+    }
+}, {passive: false});
     // 添加窗口大小变化监听器
     window.addEventListener('resize', updateResponsiveValues);
     // 初始化响应式值
@@ -1199,10 +1207,7 @@
     document.addEventListener('keydown', (e) => {
         if (e.code === 'Space' && isGameRunning) velocity = jumpStrength;
     });
-    gameContainer.addEventListener('touchstart', (e) => {
-        e.preventDefault();
-        if (isGameRunning) velocity = jumpStrength;
-    }, {passive: false});
+    
     gameContainer.addEventListener('mousedown', () => {
         if (isGameRunning) velocity = jumpStrength;
     });
