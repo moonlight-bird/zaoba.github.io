@@ -1208,6 +1208,10 @@ gameContainer.addEventListener('touchstart', (e) => {
         if (e.code === 'Space' && isGameRunning) velocity = jumpStrength;
     });
     
+ gameContainer.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (isGameRunning) velocity = jumpStrength;
+    }, {passive: false});
     gameContainer.addEventListener('mousedown', () => {
         if (isGameRunning) velocity = jumpStrength;
     });
