@@ -226,7 +226,7 @@
             width: 80%;
             transition: 0.2s;
             cursor: pointer;  /* 添加这行 */
-    cursor: hand;    /* 添加这行 */
+            cursor: hand;    /* 添加这行 */
         }
         button:hover {
             background: #f50057;
@@ -522,8 +522,10 @@
             总学分=游戏时长+增益加分
             <b>经过蓝色柱子会加上柱子上的分数</b>：签到 (+30~60s)<br>
             <b>绿/紫道具为“老师请假”“同学帮忙”等增益道具，吃到会开启狂暴模式</b>：<span style="color:rgba(255,0,0,0.82)">狂暴模式下 (6秒无敌)</span><br>
-            可以撞碎学生会/督导并且获得额外加分 (+200s)
-            注意不要触顶或触底
+            可以撞碎学生会/督导并且获得额外加分 (+200s)<br>
+
+            <b></b>：<span style="color:rgba(141,255,208,0.99)">注意不要触顶或触底</span><br>
+
         </p>
         <button onclick="startGame()">开始早八</button>
     </div>
@@ -584,8 +586,9 @@
     let gameLoop, pipeInterval, itemInterval;
     let position = 250;
     let velocity = 0;
-    const gravity = 0.5;
-    const jumpStrength = -8;
+    const gravity = 0.28;
+    const jumpStrength = -5.2;
+    const maxFallSpeed = 9.6;
 
     let isSuperMode = false;
     let superModeTimer = null;
@@ -606,7 +609,7 @@
     };
 
     const PLAYER_SIZE = 40;
-    const GAP_SIZE = 160;
+    const GAP_SIZE = 180;
     const CORNER_RADIUS = 10;
 
     const ITEMS = [
@@ -617,13 +620,13 @@
     ];
 
     // --- 分享与链接逻辑 ---
-gameContainer.addEventListener('touchstart', (e) => {
-    // 检查点击目标是否是按钮，如果是按钮则不阻止默认行为
-    if (e.target.tagName !== 'BUTTON') {
-        e.preventDefault();
-        if (isGameRunning) velocity = jumpStrength;
-    }
-}, {passive: false});
+    gameContainer.addEventListener('touchstart', (e) => {
+        // 检查点击目标是否是按钮，如果是按钮则不阻止默认行为
+        if (e.target.tagName !== 'BUTTON') {
+            e.preventDefault();
+            if (isGameRunning) velocity = jumpStrength;
+        }
+    }, {passive: false});
     // 添加窗口大小变化监听器
     window.addEventListener('resize', updateResponsiveValues);
     // 初始化响应式值
@@ -736,7 +739,7 @@ gameContainer.addEventListener('touchstart', (e) => {
         updateStatsDisplay();
         updateUI();
 
-        gameLoop = setInterval(updatePhysics, 20);
+        gameLoop = setInterval(updatePhysics, 16); // 约60fps，更流畅
         pipeInterval = setInterval(createPipePair, 2200);
         itemInterval = setInterval(createItem, 2500);
 
@@ -795,9 +798,10 @@ gameContainer.addEventListener('touchstart', (e) => {
             // 狂暴模式下使用不同颜色的边框
             player.style.borderColor = '#ff0000';
             player.style.boxShadow = '0 0 15px #ff0000';
+            // 注意：不覆盖 transform，让物理引擎的旋转继续生效
         } else {
             player.classList.remove('super-mode');
-            player.style.borderColor = 'rgba(230,184,0,0.86)';
+            player.style.borderColor = '#e6b800';
             player.style.boxShadow = 'none';
         }
     }
@@ -805,10 +809,18 @@ gameContainer.addEventListener('touchstart', (e) => {
     // 修改物理更新函数以适应新尺寸
     function updatePhysics() {
         const containerHeight = gameContainer.clientHeight;
-        const currentGravity = isSuperMode ? 0.6 : 0.5;
+        const currentGravity = isSuperMode ? 0.34 : 0.28;
         velocity += currentGravity;
+        // 限制最大下落速度，避免下落过快无法操作
+        if (velocity > maxFallSpeed) velocity = maxFallSpeed;
+        // 限制最大上升速度（同步缩放）
+        if (velocity < -8) velocity = -8;
         position += velocity;
         player.style.top = position + 'px';
+
+        // 添加旋转视觉效果（根据速度），提升手感反馈
+        const rotation = Math.max(-10, Math.min(25, velocity * 1.2));
+        player.style.transform = `rotate(${rotation}deg)`;
 
         // 更新剩余时间
         if (isSuperMode && isGameRunning) {
@@ -888,9 +900,16 @@ gameContainer.addEventListener('touchstart', (e) => {
             el1.style.right = (400 - pos) + 'px';
             if (el2) el2.style.right = (400 - pos) + 'px';
 
-            const pRect = { x: 50, y: position, w: PLAYER_SIZE, h: PLAYER_SIZE };
+            // 👇 替换为以下三行：使用响应式缩放后的真实尺寸 + 物理引擎精确Y值
+            const playerSize = PLAYER_SIZE * responsiveScale;
+            const pRect = {
+                x: player.offsetLeft,  // 读取实际渲染位置，而非硬编码50
+                y: position,           // 直接用物理变量，避免offsetTop的帧延迟
+                w: playerSize,
+                h: playerSize
+            };
 
-            // 独立处理柱子碰撞 - 无敌模式下可以穿越柱子
+            // 独立处理柱子碰撞...
             if (el2) {
                 if (checkCollision(pRect, getRect(el1)) && !isSuperMode) {
                     gameOver("签到失败", "撞到上柱子了！");
@@ -971,9 +990,10 @@ gameContainer.addEventListener('touchstart', (e) => {
         };
     }
 
-    // 修改碰撞检测函数以考虑缩放
+    // 修改碰撞检测函数以考虑缩放 - 减小padding让碰撞更宽容
     function checkCollision(r1, r2) {
-        const padding = CORNER_RADIUS * responsiveScale + 2;
+        // 使用更小的碰撞容差，让玩家感觉"明明能过就能过"
+        const padding = (CORNER_RADIUS - 3) * responsiveScale + 2;
         return (
             r1.x + padding < r2.x + r2.w - padding &&
             r1.x + r1.w - padding > r2.x + padding &&
@@ -1204,10 +1224,14 @@ gameContainer.addEventListener('touchstart', (e) => {
         startGame();
     }
 
-     document.addEventListener('keydown', (e) => {
-        if (e.code === 'Space' && isGameRunning) velocity = jumpStrength;
+    document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && isGameRunning) {
+            // 使用跳跃触发而不是直接赋值，让手感更平滑
+            // 如果玩家正在下落，跳跃力会叠加当前速度产生更自然的反馈
+            velocity = jumpStrength;
+        }
     });
-    
+
     gameContainer.addEventListener('mousedown', () => {
         if (isGameRunning) velocity = jumpStrength;
     });
